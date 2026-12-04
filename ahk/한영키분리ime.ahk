@@ -1,6 +1,8 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 DetectHiddenWindows true
+CoordMode("ToolTip", "Screen"), CoordMode("Caret", "Screen"), CoordMode("Mouse", "Screen")
+DllCall("LoadLibrary", "str", "oleacc", "ptr")   ; Acc 객체를 쥐고 있는 동안 DLL이 해제되지 않게
 
 ; ── IME 상태 조회/설정 (1 = 한글, 0 = 영문) ──
 ImeWnd() {
@@ -48,20 +50,128 @@ CheckWin() {
     if (w != lastWin) {
         lastWin := w
         Sleep 80
-        IME_Set(0)  ;적응이 잘 안된다-_-; 창 전환 시 일단 영어로 시작
         ShowState()
     }
 }
+
+; 캐럿을 못 찾았을 때 창 종류별 고정 표시 위치 (화면 좌표). 해당 없으면 false → 마우스 옆
+FixedPos(w, &x, &y) {
+    k := A_ScreenDPI / 96
+    try {
+        exe := WinGetProcessName("ahk_id " w)
+        WinGetClientPos(&cx, &cy, , &ch, "ahk_id " w)
+    } catch
+        return false
+    switch exe, false {
+        case "WindowsTerminal.exe":                 ; 좌하 구석
+            x := cx + 8 * k, y := cy + ch - 32 * k
+        case "chrome.exe", "msedge.exe", "firefox.exe", "whale.exe", "brave.exe":
+            x := cx + 120 * k, y := cy + 48 * k     ; 주소창 왼쪽 구석
+        default:
+            return false
+    }
+    return true
+}
+
+; ── 캐럿 위치 (화면 좌표): 시스템 캐럿 → MSAA → UIA 순으로 시도 ──
+GetCaretPos(&x, &y) {
+    try {
+        if CaretGetPos(&x, &y) && (x || y)    ; Win32 Edit, 메모장, Notepad++ 등
+            return true
+    }
+    return AccCaretPos(&x, &y) || UiaCaretPos(&x, &y)
+}
+
+; MSAA OBJID_CARET: Chrome/Firefox/Electron 등
+AccCaretPos(&x, &y) {
+    static IID := 0
+    if !IID {
+        IID := Buffer(16)   ; IID_IAccessible
+        DllCall("ole32\CLSIDFromString", "wstr", "{618736E0-3C3D-11CF-810C-00AA00389B71}", "ptr", IID)
+    }
+    try hwnd := ControlGetFocus("A")
+    catch
+        hwnd := 0
+    if !hwnd
+        hwnd := WinExist("A")
+    pacc := 0
+    if DllCall("oleacc\AccessibleObjectFromWindow", "ptr", hwnd, "uint", 0xFFFFFFF8, "ptr", IID, "ptr*", &pacc) || !pacc
+        return false
+    acc := ComValue(9, pacc)
+    bx := Buffer(4, 0), by := Buffer(4, 0), bw := Buffer(4, 0), bh := Buffer(4, 0)
+    try acc.accLocation(ComValue(0x4003, bx.Ptr), ComValue(0x4003, by.Ptr)
+        , ComValue(0x4003, bw.Ptr), ComValue(0x4003, bh.Ptr), 0)
+    catch
+        return false
+    x := NumGet(bx, "int"), y := NumGet(by, "int")
+    return (x || y) && NumGet(bh, "int") > 0
+}
+
+; UIA TextPattern2.GetCaretRange: WPF/UWP/WinUI 등
+UiaCaretPos(&x, &y) {
+    static uia := 0, IID_TP2 := 0
+    if !uia {
+        try uia := ComObject("{ff48dba4-60ef-4201-aa87-54103eef594e}", "{30cbe57d-d9d0-452a-ab13-7ac5ac4825ee}")
+        catch
+            return false
+        IID_TP2 := Buffer(16)
+        DllCall("ole32\CLSIDFromString", "wstr", "{506a921a-fcc9-409f-b23b-37eb74106872}", "ptr", IID_TP2)
+    }
+    el := pat := rng := 0, active := 0, ok := false
+    try {
+        ComCall(8, uia, "ptr*", &el)                                          ; GetFocusedElement
+        if el
+            ComCall(14, el, "int", 10024, "ptr", IID_TP2, "ptr*", &pat)       ; GetCurrentPatternAs(TextPattern2)
+        if pat
+            ComCall(10, pat, "int*", &active, "ptr*", &rng)                   ; GetCaretRange
+        if rng {
+            r := UiaRects(rng)
+            if !r {                                                           ; 빈 범위면 한 글자로 확장
+                ComCall(6, rng, "int", 0)                                     ; ExpandToEnclosingUnit(Character)
+                r := UiaRects(rng)
+            }
+            if r && r[3] > 0
+                x := Integer(r[0]), y := Integer(r[1]), ok := true
+        }
+    }
+    for p in [rng, pat, el]
+        if p
+            ObjRelease(p)
+    return ok
+}
+UiaRects(rng) {                                                               ; GetBoundingRectangles → [l, t, w, h, ...]
+    psa := 0
+    ComCall(10, rng, "ptr*", &psa)
+    if !psa
+        return 0
+    a := ComValue(0x2005, psa, 1)                                             ; VT_ARRAY|VT_R8, 해제 소유
+    return a.MaxIndex() >= 3 ? a : 0
+}
+
 ShowState() {
     r := IME_Get()
     if (r = -1)                         ; 접근 불가 창이면 표시 안 함
         return
     s := (r & 1) ? "한" : "A"
-    try {
-        if !CaretGetPos(&x, &y)
-            MouseGetPos(&x, &y)
-    } catch
-        return
-    ToolTip(s, x + 12, y + 20)
+    caret := GetCaretPos(&x, &y)
+    if caret                                ; 1순위: 캐럿 옆
+        x += 12, y += 20
+    else if !FixedPos(WinExist("A"), &x, &y) { ; 2순위: 창 종류별 고정 위치
+        MouseGetPos(&x, &y)                 ; 3순위: 마우스 옆
+        x += 12, y += 20
+    }
+    if hwnd := ToolTip(s, x, y)
+        TipColor(hwnd, caret ? 0x90EE90 : 0)    ; 캐럿을 찾았으면 녹색 바탕
     SetTimer(() => ToolTip(), -5000)
+}
+
+; 툴팁 바탕색 지정 (BGR). 0이면 시스템 기본 툴팁 색
+TipColor(hwnd, bk) {
+    static unthemed := Map()
+    if !unthemed.Has(hwnd) {                ; 테마가 켜져 있으면 색 지정이 무시됨 → 한 번만 끔
+        DllCall("uxtheme\SetWindowTheme", "ptr", hwnd, "str", "", "str", "")
+        unthemed[hwnd] := true
+    }
+    SendMessage(0x413, bk || DllCall("GetSysColor", "int", 24, "uint"), 0, hwnd)  ; TTM_SETTIPBKCOLOR (COLOR_INFOBK)
+    SendMessage(0x414, DllCall("GetSysColor", "int", 23, "uint"), 0, hwnd)        ; TTM_SETTIPTEXTCOLOR (COLOR_INFOTEXT)
 }
