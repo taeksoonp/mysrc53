@@ -162,16 +162,15 @@ ShowState() {
     }
     if hwnd := ToolTip(s, x, y)
         TipColor(hwnd, caret ? 0x90EE90 : 0)    ; 캐럿을 찾았으면 녹색 바탕
-    SetTimer(() => ToolTip(), -5000)
+    SetTimer(HideTip, -5000)                ; 같은 함수라 이전 타이머가 리셋됨 (람다는 매번 새 타이머)
 }
+HideTip() => ToolTip()
 
 ; 툴팁 바탕색 지정 (BGR). 0이면 시스템 기본 툴팁 색
 TipColor(hwnd, bk) {
-    static unthemed := Map()
-    if !unthemed.Has(hwnd) {                ; 테마가 켜져 있으면 색 지정이 무시됨 → 한 번만 끔
-        DllCall("uxtheme\SetWindowTheme", "ptr", hwnd, "str", "", "str", "")
-        unthemed[hwnd] := true
+    DllCall("uxtheme\SetWindowTheme", "ptr", hwnd, "str", "", "str", "")   ; 테마가 켜져 있으면 색 지정이 무시됨
+    try {                                   ; 그 사이 툴팁이 사라졌으면 무시
+        SendMessage(0x413, bk || DllCall("GetSysColor", "int", 24, "uint"), 0, hwnd)  ; TTM_SETTIPBKCOLOR (COLOR_INFOBK)
+        SendMessage(0x414, DllCall("GetSysColor", "int", 23, "uint"), 0, hwnd)        ; TTM_SETTIPTEXTCOLOR (COLOR_INFOTEXT)
     }
-    SendMessage(0x413, bk || DllCall("GetSysColor", "int", 24, "uint"), 0, hwnd)  ; TTM_SETTIPBKCOLOR (COLOR_INFOBK)
-    SendMessage(0x414, DllCall("GetSysColor", "int", 23, "uint"), 0, hwnd)        ; TTM_SETTIPTEXTCOLOR (COLOR_INFOTEXT)
 }
