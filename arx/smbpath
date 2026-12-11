@@ -1,9 +1,19 @@
 #!/bin/bash
+# Linux 경로를 Samba UNC 경로로 변환: /home/tsp/a/b -> \\<서버IP>\tsp\a\b
+# 서버 IP 는 SSH_CONNECTION("클라이언트IP 포트 서버IP 포트")의 세 번째 값.
+# 인자마다 한 줄씩 출력한다. 상대 경로는 절대 경로로 바꾼다.
 
-Ipaddr=192.168.217.158
-if [ "$1" = "--help" ]; then
-  echo "사용법: smbpath [-w] <linux-path>"
+if [ $# -eq 0 ] || [ "$1" = "--help" ]; then
+  echo "사용법: smbpath <linux-path>..."
   exit 1
-else
-  sed -e 's_/home/_\\\\'${Ipaddr}'\\_g' -e 's_/_\\_g' <<< $@
 fi
+
+read -r _ _ host _ <<< "$SSH_CONNECTION"
+if [ -z "$host" ]; then
+  echo "ERROR: SSH_CONNECTION 이 없습니다. Windows 에서 SSH 로 접속한 상태에서 실행하세요." >&2
+  exit 1
+fi
+
+for p in "$@"; do
+  realpath -m -- "$p" | sed -e 's_^/home/_\\\\'"${host}"'\\_' -e 's_/_\\_g'
+done

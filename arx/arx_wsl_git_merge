@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
+# git mergetool 용: arx_wsl_git_merge BASE LOCAL REMOTE MERGED
 
 file1="$1"
 file2="$2"
 file3="$3"
 outfile="$4"
-title="$4"
 
 if [ $# -lt 4 ] || [ -z "$file1" ] || [ -z "$file2" ] || [ -z "$file3" ] || [ -z "$outfile" ]; then
   echo "Usage: $0 file1 file2 file3 outfile"
@@ -15,11 +15,18 @@ my_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./arx_wsl_utilities
 . "${my_dir}/arx_wsl_utilities"
 
-"$(arx_wsl_compare)" /wait /merge /3 /a1 \
-  /title1:"$title (Base)" \
-  /title2:"$title (Local)" \
-  /title3:"$title (Remote)" \
-  "$(wslpath -w -a "$file1")" \
-  "$(wslpath -w -a "$file2")" \
-  "$(wslpath -w -a "$file3")" \
-  "$(wslpath -w -a "$outfile")"
+title="$(basename "$outfile")"
+
+path1="$(arx_path "$file1")" || exit 1
+path2="$(arx_path "$file2")" || exit 1
+path3="$(arx_path "$file3")" || exit 1
+path4="$(arx_path "$outfile")" || exit 1
+
+arx_run "$(arx_compare_exe)" /wait /merge /3 /a1 \
+  /title1:"$(arx_q "$title (Base)")" \
+  /title2:"$(arx_q "$title (Local)")" \
+  /title3:"$(arx_q "$title (Remote)")" \
+  "$path1" \
+  "$path2" \
+  "$path3" \
+  "$path4"

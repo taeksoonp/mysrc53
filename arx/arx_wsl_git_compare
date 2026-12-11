@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# git difftool 용: arx_wsl_git_compare [title] file1(LOCAL) file2(REMOTE)
 
 if [ $# -eq 3 ] && [ -n "$2" ] && [ -n "$3" ]; then
   title="$1"
@@ -16,9 +17,17 @@ my_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./arx_wsl_utilities
 . "${my_dir}/arx_wsl_utilities"
 
-"$(arx_wsl_compare)" /wait \
-  /title1:"$title (Remote)" \
-  /title2:"$title (Local)" \
-  /2 \
-  "$(wslpath -w -a "$file1")" \
-  "$(wslpath -w -a "$file2")"
+# --dir-diff 일 때는 $BASE 가 없으므로 저장소 이름(폴더 비교) 또는 파일 이름을 사용
+if [ -z "$title" ] && [ -d "$file2" ]; then
+  title="$(git rev-parse --show-toplevel 2> /dev/null)"
+fi
+title="$(basename "${title:-$file2}")"
+
+path1="$(arx_path "$file1")" || exit 1
+path2="$(arx_path "$file2")" || exit 1
+
+arx_run "$(arx_compare_exe)" /wait /2 \
+  /title1:"$(arx_q "$title (Old)")" \
+  /title2:"$(arx_q "$title (New)")" \
+  "$path1" \
+  "$path2"
