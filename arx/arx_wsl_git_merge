@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+
+file1="$1"
+file2="$2"
+file3="$3"
+outfile="$4"
+title="$4"
+
+if [ $# -lt 4 ] || [ -z "$file1" ] || [ -z "$file2" ] || [ -z "$file3" ] || [ -z "$outfile" ]; then
+  echo "Usage: $0 file1 file2 file3 outfile"
+  exit 1
+fi
+
+my_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=./arx_wsl_utilities
+. "${my_dir}/arx_wsl_utilities"
+
+"$(arx_wsl_compare)" /wait /merge /3 /a1 \
+  /title1:"$title (Base)" \
+  /title2:"$title (Local)" \
+  /title3:"$title (Remote)" \
+  "$(wslpath -w -a "$file1")" \
+  "$(wslpath -w -a "$file2")" \
+  "$(wslpath -w -a "$file3")" \
+  "$(wslpath -w -a "$outfile")"

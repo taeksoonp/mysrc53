@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+
+if [ $# -eq 3 ] && [ -n "$2" ] && [ -n "$3" ]; then
+  title="$1"
+  file1="$2"
+  file2="$3"
+elif [ $# -eq 2 ] && [ -n "$1" ] && [ -n "$2" ]; then
+  file1="$1"
+  file2="$2"
+else
+  echo "Usage: $0 [title] file1 file2"
+  exit 1
+fi
+
+my_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=./arx_wsl_utilities
+. "${my_dir}/arx_wsl_utilities"
+
+"$(arx_wsl_compare)" /wait \
+  /title1:"$title (Remote)" \
+  /title2:"$title (Local)" \
+  /2 \
+  "$(wslpath -w -a "$file1")" \
+  "$(wslpath -w -a "$file2")"

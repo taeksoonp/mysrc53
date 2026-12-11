@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+
+
+# Returns true if running under the Windows Subsystem for Linux.
+arx_is_wsl() { 
+  [ "$(uname)" = "Linux" ] && uname -r | grep -qi Microsoft
+}
+
+
+# Returns true if running under the Windows Subsystem for Linux.
+arx_wsl_unc_paths_supported() {
+  wslpath -w / 2> /dev/null | grep -qE '\\\\wsl\$|\\\\wsl.localhost'
+}
+
+
+# The Araxis Compare.exe must either be installed in the default location, or
+# be in the WSL $PATH.
+arx_wsl_compare() {
+  local programfiles
+  programfiles="$(wslvar -s ProgramFiles)"
+
+  local wsl_programfiles
+  wsl_programfiles="$(wslpath -u -a "$programfiles")"
+
+  local wsl_compare_exe
+  wsl_compare_exe="${wsl_programfiles}/Araxis/Araxis Merge/Compare.exe"
+
+  if [ -x "$wsl_compare_exe" ]; then
+    echo "$wsl_compare_exe"
+    else
+    echo Compare.exe
+    fi
+}
+
+
+# Used on versions of Windows 10 earlier than 1903 by the special git alias that
+# redefines TMPDIR.
+windows_tmp_dir_as_unix_path() {
+  if arx_wsl_unc_paths_supported; then
+    echo "WARNING: As of Windows 10 1903 (build 18362), Araxis Merge integration" >&2
+    echo "with git under WSL no longer requires a special alias. Please remove the" >&2
+    echo "'alias git' line from your .bashrc or similar. For further information," >&2
+    echo "see https://bit.ly/WslGit" >&2
+  fi
+
+  wslpath -a -u "$(wslvar TMP)"
+}
+
+
+if ! arx_is_wsl; then
+  echo ERROR: This script is intended to work only with the Microsoft Windows >&2
+  echo Subsystem for Linux. >&2
+  exit 1
+fi
+
+if ! command -v wslpath > /dev/null 2>&1; then
+  echo ERROR: Araxis Merge integration with WSL requires a version of WSL with >&2
+  echo the wslpath command. Please upgrade to Windows 10 1803 or later. >&2
+  exit 1
+fi
+
+if ! command -v wslvar > /dev/null 2>&1; then
+  echo ERROR: Araxis Merge integration with WSL requires the presence of the >&2
+  echo wslvar command. Please install the WSL Utilities. For further information, >&2
+  echo see https://github.com/wslutilities >&2
+  exit 1
+fi
