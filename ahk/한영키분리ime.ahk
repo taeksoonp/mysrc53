@@ -35,23 +35,57 @@ IME_Set(m) {
 }
 
 ; ── 강제 지정 키 ──
-CapsLock::IME_Set(0), ShowState()        ; CapsLock → 무조건 영문
+CapsLock::SetKey(0)                      ; CapsLock → 무조건 영문
 ;+CapsLock::IME_Set(1), ShowState()       ; Shift+CapsLock → 무조건 한글
 ; ^CapsLock::SetCapsLockState(!GetKeyState("CapsLock", "T"))   ; Ctrl+CapsLock → 원래 CapsLock 토글
 ; +CapsLock은 그냥 CapsLock으로 작동한다?
-vk15::IME_Set(1), ShowState()       ;한영키 -> 한글
+vk15::SetKey(1)                          ;한영키 -> 한글
+SetKey(m) {
+    IME_Set(m)
+    if k := MemApp()
+        imeMem[k] := m                   ; 이 앱에서 맞춘 상태 기억
+    ShowState()
+}
+
+; ── 앱별 한/영 상태 기억 ──
+; WT, 크롬은 Alt+Tab으로 돌아올 때 가끔 한글로 어긋난다(작업표시줄은 영문 그대로).
+; 같은 앱 창들은 한/영 상태를 공유하므로, 단축키로 마지막에 맞춘 상태를 앱별로 기억해 두고
+; 그 앱으로 전환되면 1초 동안 어긋나는지 지켜보다가 기억한 상태로 되돌린다.
+MEM_APPS := ["WindowsTerminal.exe", "chrome.exe"]
+global imeMem := Map(), memUntil := 0       ; 기억 없음 = 아직 모름
+MemApp() {                                  ; 활성 창이 대상 앱이면 그 exe 이름
+    try exe := WinGetProcessName("A")
+    catch
+        return ""
+    for a in MEM_APPS
+        if (a = exe)
+            return a
+    return ""
+}
+FixMem() {
+    if !(k := MemApp()) || !imeMem.Has(k)
+        return false
+    r := IME_Get()
+    if (r = -1 || (r & 1) = imeMem[k])
+        return false
+    IME_Set(imeMem[k])
+    return true
+}
 
 ; ── 창 전환 시 커서 옆에 상태 표시 ──
 global lastWin := 0
 SetTimer(CheckWin, 150)
 CheckWin() {
-    global lastWin
+    global lastWin, memUntil
     w := WinExist("A")
     if (w != lastWin) {
         lastWin := w
         Sleep 80
+        if MemApp()
+            memUntil := A_TickCount + 1000, FixMem()
         ShowState()
-    }
+    } else if (A_TickCount < memUntil && FixMem())  ; 늦게 어긋나는 경우 대비
+        ShowState()
 }
 
 ; 캐럿을 못 찾았을 때 창 종류별 고정 표시 위치 (화면 좌표). 해당 없으면 false → 마우스 옆
@@ -63,8 +97,8 @@ FixedPos(w, &x, &y) {
     } catch
         return false
     switch exe, false {
-        case "WindowsTerminal.exe":                 ; 좌하 구석
-            x := cx + 8 * k, y := cy + ch - 32 * k
+        case "WindowsTerminal.exe":                 ; 왼쪽 가운데
+            x := cx + 8 * k, y := cy + ch // 2
         case "chrome.exe", "msedge.exe", "firefox.exe", "whale.exe", "brave.exe":
             x := cx + 120 * k, y := cy + 48 * k     ; 주소창 왼쪽 구석
         default:
