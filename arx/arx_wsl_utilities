@@ -116,6 +116,13 @@ arx_run() {
     return 1
   fi
 
+  # imlistening.py 의 TCP 6822 로 보내고 Araxis 가 끝날 때까지 기다린다.
+  local rc=0
+  eee -w "$@" > /dev/null || rc=$?
+  [ "$rc" -ne 255 ] && return "$rc"
+
+  # 255: 연결 실패 (리스너가 옛 버전이거나 방화벽에 tcp 6822 가 막힘) -> UDP 로 보내고 Enter 로 대기
+  echo "imlistening.py 의 tcp 6822 에 연결하지 못해 Enter 대기 방식으로 실행합니다." >&2
   eee "$@" > /dev/null || return
   printf 'Araxis 에서 작업을 마치고 Enter 를 누르세요... ' > /dev/tty
   read -r _ < /dev/tty

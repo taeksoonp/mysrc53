@@ -10,8 +10,10 @@ import os
 import shlex
 import shutil  # noqa: F401  eee가 쓴다.
 import socket
+import socketserver
 import subprocess
 import sys
+import threading
 
 # from PySide2.QtWidgets import *
 # from PyQt5.QtWidgets import *
@@ -19,19 +21,50 @@ from qtpy.QtWidgets import QApplication, QPushButton
 
 UDP_IP = ""
 UDP_PORT = 6821
+TCP_PORT = 6822  # eee -w: 실행한 프로그램이 끝날 때까지 기다린다 (Araxis /wait)
 # todo: socket.gaierror: [Errno 11001] getaddrinfo failed
 ptslinux = "0.0.0.0"  # deprecated: socket.gethostbyname('ptslinux.mshome.net')
 Gigacitys = ["192.168.217.53", "192.168.217.165", "192.168.217.159", "192.168.217.158"]
 cccexe_dir = "d:\\cccexe"
 #
 # 잊지말고 "제어판\시스템 및 보안\Windows 방화벽\고급 설정" 에 가서 풀어 줘라(고생했다)
-# 인바운드 규칙 udp 6821
+# 인바운드 규칙 udp 6821, tcp 6822
 #
 sock = socket.socket(
     socket.AF_INET,  # Internet
     socket.SOCK_DGRAM,  # UDP
 )
 sock.bind((UDP_IP, UDP_PORT))
+
+
+class WaitHandler(socketserver.StreamRequestHandler):
+    """eee -w: 명령을 실행하고 끝날 때까지 기다린 뒤 종료 코드를 "<rc>\n"으로 돌려준다."""
+
+    def handle(self):
+        ip = self.client_address[0]
+        data = self.rfile.read()  # 클라이언트가 쓰기 쪽을 닫을 때(EOF)까지 읽는다
+        print("tcp received:", data)
+        print("from:", ip)
+        if ip not in Gigacitys:
+            print("Warning! Strange ip:", ip)
+            return
+
+        cmd = data.decode("utf8").replace("/home/", "\\\\" + ip + "\\")
+        try:
+            proc = subprocess.Popen(cmd)
+            print("-w>>", proc.pid)
+            rc = proc.wait()
+        except OSError as e:
+            print(f"실행 실패: {e}")
+            rc = -1
+        print(f"-w<< rc={rc} cmd: {cmd}\n\n")
+        self.wfile.write(f"{rc}\n".encode())
+
+
+# 비교 창을 여러 개 열어도 연결마다 따로 기다리도록 스레드로 처리
+tcp_server = socketserver.ThreadingTCPServer((UDP_IP, TCP_PORT), WaitHandler)
+tcp_server.daemon_threads = True
+threading.Thread(target=tcp_server.serve_forever, daemon=True).start()
 
 # QApplication은 global로 써야 재사용 할 수 있다.
 # PySide 에러 메시지가 좀 친절해서 알게됨
