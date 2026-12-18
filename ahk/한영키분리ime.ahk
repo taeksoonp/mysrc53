@@ -72,21 +72,53 @@ FixMem() {
     return true
 }
 
-; ── 창 전환 시 커서 옆에 상태 표시 ──
-global lastWin := 0
+; ── 창 전환 / 새 탭 시 커서 옆에 상태 표시 ──
+global lastWin := 0, lastTitle := ""
 SetTimer(CheckWin, 150)
 CheckWin() {
-    global lastWin, memUntil
+    global lastWin, lastTitle
     w := WinExist("A")
+    try t := WinGetTitle("ahk_id " w)
+    catch
+        t := ""
     if (w != lastWin) {
-        lastWin := w
+        lastWin := w, lastTitle := t
         Sleep 80
-        if MemApp()
-            memUntil := A_TickCount + 1000, FixMem()
-        ShowState()
+        Arrived()
+    } else if (t != lastTitle) {
+        lastTitle := t
+        if IsBrowserNewTab(t)           ; 브라우저 새 탭: Ctrl+T든 '+' 클릭이든 제목이 '새 탭'으로 바뀜
+            Arrived()
     } else if (A_TickCount < memUntil && FixMem())  ; 늦게 어긋나는 경우 대비
         ShowState()
 }
+Arrived() {                             ; 창/탭에 새로 들어왔을 때
+    global memUntil
+    if MemApp()
+        memUntil := A_TickCount + 1000, FixMem()
+    ShowState()
+}
+IsBrowserNewTab(t) {
+    try exe := WinGetProcessName("A")
+    catch
+        return false
+    return (exe = "chrome.exe" || exe = "firefox.exe") && RegExMatch(t, "i)^(새 탭|New Tab)")
+}
+
+; WT 새 탭은 제목이 셸마다 달라 단축키로 감지 (기본 단축키: 새 탭, 프로필별 새 탭, 탭 복제)
+#HotIf WinActive("ahk_exe WindowsTerminal.exe")
+~^+t::
+~^+d::
+~^+1::
+~^+2::
+~^+3::
+~^+4::
+~^+5::
+~^+6::
+~^+7::
+~^+8::
+~^+9::SetTimer(Arrived, -300)           ; 새 탭이 뜨고 포커스를 받을 때까지 기다림
+#HotIf
 
 ; 캐럿을 못 찾았을 때 창 종류별 고정 표시 위치 (화면 좌표). 해당 없으면 false → 마우스 옆
 FixedPos(w, &x, &y) {
