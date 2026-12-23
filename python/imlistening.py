@@ -3,7 +3,9 @@ I am listening.
 Created on 2014. 12. 12.
 @author: ts.p
 ConEmu 설정
-명령: uv run \\wsl.localhost/PengwinEnterprise9/home/tsp/GitHub/mysrc53/python/imlistening.py
+명령:
+    uv run \\wsl.localhost/PengwinEnterprise9/home/tsp/GitHub/mysrc53/python/imlistening.py
+    uv run d:/GitHub/mysrc53/python/imlistening.py
 """
 
 import os
@@ -24,7 +26,7 @@ UDP_PORT = 6821
 TCP_PORT = 6822  # eee -w: 실행한 프로그램이 끝날 때까지 기다린다 (Araxis /wait)
 # todo: socket.gaierror: [Errno 11001] getaddrinfo failed
 ptslinux = "0.0.0.0"  # deprecated: socket.gethostbyname('ptslinux.mshome.net')
-Gigacitys = ["192.168.217.53", "192.168.217.165", "192.168.217.159", "192.168.217.158"]
+Gigacitys = ["192.168.217.159", "192.168.217.158"]
 cccexe_dir = "d:\\cccexe"
 #
 # 잊지말고 "제어판\시스템 및 보안\Windows 방화벽\고급 설정" 에 가서 풀어 줘라(고생했다)
@@ -35,7 +37,6 @@ sock = socket.socket(
     socket.SOCK_DGRAM,  # UDP
 )
 sock.bind((UDP_IP, UDP_PORT))
-
 
 class WaitHandler(socketserver.StreamRequestHandler):
     """eee -w: 명령을 실행하고 끝날 때까지 기다린 뒤 종료 코드를 "<rc>\n"으로 돌려준다."""

@@ -115,6 +115,8 @@ export PS1="\[\e[33m\]\w\[\e[1;36m\](\$(git branch 2>/dev/null | grep '^*' | col
 
 #etc
 export SVN_EDITOR=emacs
+export TMPDIR=~/tmp #for git ad/ads
+
 alias mysrc='cd ~/GitHub/mysrc53'
 alias prj='cd ~/prj'
 alias prjbin='cd ~/prj/bin'
