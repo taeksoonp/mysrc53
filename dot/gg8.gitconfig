@@ -1,0 +1,28 @@
+[user]
+	name = 박택순
+	email = taeksoonp@gmail.com
+
+[core]
+	editor = emacs #code --wait
+	quotepath = false
+
+#https://www.araxis.com/merge/windows/integrating-with-other-applications.en#WSLGit
+[diff]
+tool = araxis
+[difftool "araxis"]
+cmd = arx_wsl_git_compare $BASE $LOCAL $REMOTE
+
+[merge]
+tool = araxis
+[mergetool "araxis"]
+cmd = arx_wsl_git_merge $BASE $LOCAL $REMOTE $MERGED
+
+[alias]
+#소스를 arx merge에서 직접 수정하기 위해 --no-symlinks는 뺐다
+#wsl은 심링크가 /home/tsp/prj/~ 이런식으로 나와서 안되지만, samba는 OK
+ad = difftool --tool=araxis --dir-diff
+ads = difftool --tool=araxis --dir-diff --staged
+logg = log --oneline --graph --all --decorate
+st = status -s -uno
+stt = status
+sts = status -s

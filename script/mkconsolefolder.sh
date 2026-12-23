@@ -10,11 +10,10 @@ if [ ! -d console ]; then
 	return
 fi
 
-mkdir -p root/src console/rootsrc/
+mkdir -p root/src/external_library root/src/third_party console/rootsrc/
 pushd .
 cd console/rootsrc
 svn co http://www.webinhome.com/repos/hddvr_hi/$Branch/root/src/include
-svn co http://www.webinhome.com/repos/hddvr_hi/$Branch/root/src/third_party
 svn co http://www.webinhome.com/repos/hddvr_hi/$Branch/root/src/library
 
 #ref only

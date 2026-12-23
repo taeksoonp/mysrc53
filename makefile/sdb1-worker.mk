@@ -11,7 +11,7 @@ Shares = console root/dist root/src/include edvr_hddvr_hisilicon_env.sh
 all:
 	ln -s ../../$(Branch_name)/edvr_hddvr_hisilicon_env.sh
 	ln -s ../../$(Branch_name)/console
-	ln -s ../../../../$(Branch_name)/include root/src
+	ln -s ../../../../$(Branch_name)/root/src/include root/src
 	ln -s ../../dist root/
 
 clean:
