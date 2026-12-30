@@ -122,6 +122,7 @@ alias prj='cd ~/prj'
 alias prjbin='cd ~/prj/bin'
 alias prjwork='cd ~/prj/work'
 alias dt='cd ~/prj/dvrtop'
+alias wt='cd ~/prj/wt'
 . $HOME/.hidvr.aliases
 
 #ssh agent

@@ -231,8 +231,8 @@ function config_prj() {
 	if [[ -z "$WHBS_BUILD_SOCID" ]]; then
 		echo "external_library link 만들어야 하는데 '$WHBS_BUILD_SOCID' 왜또 비냐?"
 	elif [ "$Myprj" = trunk ]; then
-		ln -sf ~/prj/dvrtop/trunk$WHBS_BUILD_SOCID/root/src/external_library/dist ~/prj/trunk/root/src/external_library/
-		ln -sf ~/prj/dvrtop/trunk$WHBS_BUILD_SOCID/root/src/third_party/dist ~/prj/trunk/root/src/third_party/
+		ln -sf ~/prj/wt/trunk$WHBS_BUILD_SOCID/root/src/external_library/dist ~/prj/trunk/root/src/external_library/
+		ln -sf ~/prj/wt/trunk$WHBS_BUILD_SOCID/root/src/third_party/dist ~/prj/trunk/root/src/third_party/
 	fi
 
 	echo $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH
@@ -252,7 +252,7 @@ function sprjenv()
 	fi
 
 	#lazy var
-	Myprj_bld=~/prj/dvrtop/$Myprj$WHBS_BUILD_SOCID
+	Myprj_bld=~/prj/wt/$Myprj$WHBS_BUILD_SOCID
 }
 
 #최상위 브렌치 빌드 환경. ttt명령에서 사용한다
@@ -281,10 +281,10 @@ host2gts() {
 # pts prj 환경: main
 #
 export ARCH=arm #default arm
-source ~/prj/bin/myprj
-sprjenv	#set my project env.
 export CCC64=yes #종철때문에 수동 1개
-#필요하냐? sync_third_party_files
+source ~/prj/bin/myprj
+
+sprjenv	#set my project env.
 
 echo ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 echo $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH

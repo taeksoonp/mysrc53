@@ -1,6 +1,7 @@
 [user]
 	name = 박택순
-	email = taeksoonp@gmail.com
+#	email = taeksoonp@gmail.com
+	email = tsp@webgateinc.com
 
 [core]
 	editor = emacs #code --wait
@@ -22,6 +23,8 @@ cmd = arx_wsl_git_merge $BASE $LOCAL $REMOTE $MERGED
 #wsl은 심링크가 /home/tsp/prj/~ 이런식으로 나와서 안되지만, samba는 OK
 ad = difftool --tool=araxis --dir-diff
 ads = difftool --tool=araxis --dir-diff --staged
+#특정 commit 하나만: git adc [commit], 생략하면 HEAD
+adc = "!f() { c=${1:-HEAD}; git difftool --tool=araxis --dir-diff \"$c^\" \"$c\"; }; f"
 logg = log --oneline --graph --all --decorate
 st = status -s -uno
 stt = status
