@@ -5,69 +5,62 @@ alias showwhbs='env|egrep "(WHBS|CROSS|BUILD_BASE_DIR)"|sort'
 #alias ccargs='find $Path -name \*.[hc] -or -name \*.cpp |xargs'
 function findcc0()
 {
+	local Path=. Target=$1
 	if [ $# -eq 0 ]; then
 		echo "Usage: findcc [path] <pattern>"
-		echo "Tip: If you want space in pattern, you can do it like this 'findcc abc\sxyz'"
 		return
 	elif [ $# -gt 1 ]; then
 		Path=$1
 		Target=$2
-	else
-		Path=.
-		Target=$1
 	fi
 
 #https://share.google/aimode/TEPbHXT1XfZYN95YR
 # -not -path 는 몽땅 읽고 결과만 숨긴댄다
-	find $Path \( -path './.venv' -o -type d -name project_linux -o -type d -name project_window \) -prune -o -type f \( -name \*.[hc] -o -name \*.[hc]pp -o -name \*.inc -o -name \*.rc -o -name \*.cs \) -exec egrep $Grep_args $Target {} \;
+# {} + : 파일마다 egrep을 띄우는 {} \; 보다 50배 빠르다
+	find "$Path" \( -path './.venv' -o -type d -name project_linux -o -type d -name project_window \) -prune -o -type f \( -name \*.[hc] -o -name \*.[hc]pp -o -name \*.inc -o -name \*.rc -o -name \*.cs \) -exec egrep $Grep_args -e "$Target" {} +
 }
 
 function findcci()
 {
-	Grep_args=-nHi findcc0 $*
+	Grep_args=-nHi findcc0 "$@"
 }
 
 function findcc()
 {
-	Grep_args=-nH findcc0 $*
+	Grep_args=-nH findcc0 "$@"
 }
 
 function findcc2()
 {
-	Grep_args=-nH -A1 findcc0 $*
+	Grep_args='-nH -A1' findcc0 "$@"
 }
 
 function findui()
 {
+	local Path=. Target=$1
 	if [ $# -eq 0 ]; then
 		echo "Usage: findui [path] <pattern>"
 		return
 	elif [ $# -gt 1 ]; then
 		Path=$1
 		Target=$2
-	else
-		Path=.
-		Target=$1
 	fi
 
-	find $Path -type f -name \*.qss -or -name \*.ini -or -name hd_factory.cpp -or -name \*.ui |xargs egrep -n $Target $3 $4 $5
+	find "$Path" -type f \( -name \*.qss -o -name \*.ini -o -name hd_factory.cpp -o -name \*.ui \) -exec egrep -nH "${@:3}" -e "$Target" {} +
 }
 
 function findjs()
 {
+	local Path=. Target=$1
 	if [ $# -eq 0 ]; then
 		echo "Usage: findjs [path] <pattern>"
 		return
 	elif [ $# -gt 1 ]; then
 		Path=$1
 		Target=$2
-	else
-		Path=.
-		Target=$1
 	fi
 
-#ng-_-;  find $Path -type f -not -path "*/project_linux/*" -name \*.[hc] -or -name \*.cpp |xargs egrep -n $Target $3 $4 $5
-	find $Path -type f -name \*.js -or -name \*.html -or -name \*.ts |grep -v .min.js|xargs egrep -n $Target $3 $4 $5
+	find "$Path" -type f \( -name \*.js -o -name \*.html -o -name \*.ts \) ! -name \*.min.js -exec egrep -nH "${@:3}" -e "$Target" {} +
 }
 
 #
@@ -124,6 +117,7 @@ function hiprj_aliases()
 
 function go()
 {
+	local there
 	case $1 in
 	libetc)
 		there=$Console_top/lib/etc
@@ -148,6 +142,10 @@ function go()
 		;;
 	rb1)
 		there=~/prj/$Rb1/console/src/console
+		;;
+	*)
+		echo "Usage: go libetc|libqt|tests|cotests|spotosd|util|webapp|rb1"
+		return 1
 		;;
 	esac
 
@@ -185,9 +183,7 @@ function model_id() {
 #
 alias wprj='config_prj wrns'
 alias hprj='config_prj trunk'
-alias rb0='config_prj $Rb0'
 alias rb1='config_prj $Rb1'
-alias rbs0='config_prj $Rbs0'
 alias rbs1='config_prj $Rbs1'
 alias vmcrb='config_prj $Vmcrb'
 
@@ -199,8 +195,10 @@ alias vmcrb='config_prj $Vmcrb'
 #
 function config_prj() {
 	if [ "$2" ]; then
-		echo "Myprj=$1" > ~/prj/bin/myprj
 		Model_fullname=`model_id $2`
+#저장부터 하면 오타 하나에 새 터미널까지 다 닫힌다
+		check_model ~/prj/$1 "$Model_fullname" || return 1
+		echo "Myprj=$1" > ~/prj/bin/myprj
 		echo ${Model_fullname} > $HOME/etc/hi.conf
 		echo "이렇게 한다: $1 $2 ${Model_fullname}"
 
@@ -217,13 +215,15 @@ function config_prj() {
 	sprjenv
 
 #
-# soc id(알파벳 한 자) 검사
+# 빌드 폴더(worktree) 검사
 #
-	if [ "$WHBS_BUILD_SOCID" = "${Myprj_bld: -1}" ]; then
+	if [ "$Hiconf" = PC ]; then
+		return
+	elif [ -d "$Myprj_bld" ]; then
 		echo "SOCID: $WHBS_BUILD_SOCID 임"
 	else
 		echo;echo;echo;echo;echo;echo;echo;echo;echo;echo
-		echo "$Myprj_top 하고 socid-$WHBS_BUILD_SOCID 하고 안 맞는다?"
+		echo "빌드 폴더 $Myprj_bld 없다?"
 	fi
 #
 # external_library 링크
@@ -238,18 +238,40 @@ function config_prj() {
 	echo $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH $ARCH
 }
 
+#
+# env 스크립트는 모르는 모델이면 exit 1을 해서 터미널이 닫힌다. source 전에 검사한다
+# $1 prj top, $2 model
+#
+function check_model()
+{
+	if [ ! -e "$1/edvr_hddvr_hisilicon_env.sh" ]; then
+		echo "$1/edvr_hddvr_hisilicon_env.sh 없냐?"
+		return 1
+	elif ! grep -qF "\"\$model\" = \"$2\" ]" "$1/edvr_hddvr_hisilicon_env.sh"; then
+		echo "$1 에 '$2' 모델 없다"
+		return 1
+	fi
+}
+
+# hi.conf 모델로 env 스크립트를 읽는다. $1 prj top
+function load_env()
+{
+	Hiconf=`cat $HOME/etc/hi.conf`
+	if [ "$Hiconf" = PC ];then
+		echo pc linux임
+		return
+	fi
+	check_model "$1" "$Hiconf" || return 1
+	pushd "$1" || return 1
+	. ./edvr_hddvr_hisilicon_env.sh $Hiconf `cat $HOME/etc/hi.ver`
+	popd
+}
+
 #모델 환경
 function sprjenv()
 {
 	hiprj_aliases
-	if [ "$Hiconf" = PC ];then
-		echo pc linux임
-	else
-		pushd .
-		cd ~/prj/$Myprj #prj top에서
-		. edvr_hddvr_hisilicon_env.sh `cat $HOME/etc/hi.conf $HOME/etc/hi.ver`
-		popd
-	fi
+	load_env ~/prj/$Myprj #prj top에서
 
 	#lazy var
 	Myprj_bld=~/prj/wt/$Myprj$WHBS_BUILD_SOCID
@@ -259,15 +281,7 @@ function sprjenv()
 function sbldenv()
 {
 	hiprj_aliases
-	Hiconf=`cat $HOME/etc/hi.conf`
-	if [ "$Hiconf" = PC ];then
-		echo pc linux임
-	else
-		pushd .
-		cd $Myprj_bld &&. ./edvr_hddvr_hisilicon_env.sh `cat $HOME/etc/hi.conf $HOME/etc/hi.ver` ||  echo $Myprj_bld 없냐?
-		echo "^^^^^^^^^^^^^^^^^^^^^^^^^^ build 환경 설정 끝"
-		popd
-	fi
+	load_env "$Myprj_bld" && echo "^^^^^^^^^^^^^^^^^^^^^^^^^^ build 환경 설정 끝"
 }
 
 #
